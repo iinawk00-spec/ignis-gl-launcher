@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
-import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
@@ -162,25 +161,19 @@ class MediaBridgeHandler(private val context: Context) : MethodChannel.MethodCal
         if (playing) c.transportControls.pause() else c.transportControls.play()
     }
 
+    // setShuffleMode/setRepeatMode are not part of the public MediaController
+    // TransportControls API on modern SDKs. Use best-effort custom actions;
+    // a player that does not support them simply ignores the request.
     private fun toggleShuffle() {
         val c = activeController() ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return
         shuffleOn = !shuffleOn
-        c.transportControls.setShuffleMode(
-            if (shuffleOn) MediaSession.SHUFFLE_MODE_ALL else MediaSession.SHUFFLE_MODE_NONE
-        )
+        c.transportControls.sendCustomAction("ignis.shuffle.toggle", Bundle())
     }
 
     private fun toggleRepeat() {
         val c = activeController() ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return
         repeatMode = (repeatMode + 1) % 3
-        val next = when (repeatMode) {
-            1 -> MediaSession.REPEAT_MODE_ALL
-            2 -> MediaSession.REPEAT_MODE_ONE
-            else -> MediaSession.REPEAT_MODE_NONE
-        }
-        c.transportControls.setRepeatMode(next)
+        c.transportControls.sendCustomAction("ignis.repeat.toggle", Bundle())
     }
 
     fun dispose() { unregisterSessionsListener() }
