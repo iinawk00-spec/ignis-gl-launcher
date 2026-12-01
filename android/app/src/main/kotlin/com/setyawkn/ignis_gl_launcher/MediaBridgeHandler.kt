@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
@@ -22,6 +23,8 @@ class MediaBridgeHandler(private val context: Context) : MethodChannel.MethodCal
     private val main = Handler(Looper.getMainLooper())
     private var eventSink: EventChannel.EventSink? = null
     private var activeController: MediaController? = null
+    private var shuffleOn = false
+    private var repeatMode = 0
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
     private val controllerCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) { pushState() }
@@ -161,20 +164,23 @@ class MediaBridgeHandler(private val context: Context) : MethodChannel.MethodCal
 
     private fun toggleShuffle() {
         val c = activeController() ?: return
-        val mode = c.shuffleMode
-        val next = if (mode == PlaybackState.SHUFFLE_MODE_NONE) PlaybackState.SHUFFLE_MODE_ALL else PlaybackState.SHUFFLE_MODE_NONE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) c.transportControls.setShuffleMode(next)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return
+        shuffleOn = !shuffleOn
+        c.transportControls.setShuffleMode(
+            if (shuffleOn) MediaSession.SHUFFLE_MODE_ALL else MediaSession.SHUFFLE_MODE_NONE
+        )
     }
 
     private fun toggleRepeat() {
         val c = activeController() ?: return
-        val mode = c.repeatMode
-        val next = when (mode) {
-            PlaybackState.REPEAT_MODE_NONE -> PlaybackState.REPEAT_MODE_ALL
-            PlaybackState.REPEAT_MODE_ALL -> PlaybackState.REPEAT_MODE_ONE
-            else -> PlaybackState.REPEAT_MODE_NONE
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return
+        repeatMode = (repeatMode + 1) % 3
+        val next = when (repeatMode) {
+            1 -> MediaSession.REPEAT_MODE_ALL
+            2 -> MediaSession.REPEAT_MODE_ONE
+            else -> MediaSession.REPEAT_MODE_NONE
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) c.transportControls.setRepeatMode(next)
+        c.transportControls.setRepeatMode(next)
     }
 
     fun dispose() { unregisterSessionsListener() }
